@@ -2,7 +2,6 @@ name: Hot News Crawler
 
 on:
   schedule:
-    # 每小时整点运行
     - cron: "0 * * * *"
   workflow_dispatch:
 
@@ -67,6 +66,39 @@ jobs:
           WEWORK_WEBHOOK_URL: ${{ secrets.WEWORK_WEBHOOK_URL }}
           GITHUB_ACTIONS: true
         run: python main.py
+
+      - name: Clean output folders older than 30 days (by folder name)
+        env:
+          TZ: Asia/Shanghai
+        run: |
+          python3 - <<'PY'
+          import os
+          from datetime import datetime, timedelta
+
+          base = "output"
+          cutoff = datetime.now() - timedelta(days=30)
+
+          if not os.path.isdir(base):
+              print("output 目录不存在，跳过清理")
+              exit(0)
+
+          for name in os.listdir(base):
+              path = os.path.join(base, name)
+              if not os.path.isdir(path):
+                  continue
+              try:
+                  dt = datetime.strptime(name, "%Y年%m月%d日")
+              except ValueError:
+                  print(f"跳过格式不匹配目录：{name}")
+                  continue
+
+              if dt < cutoff:
+                  print(f"删除（超过30天）：{name}")
+                  import shutil
+                  shutil.rmtree(path)
+              else:
+                  print(f"保留：{name}")
+          PY
 
       - name: Commit and push if changes
         run: |
